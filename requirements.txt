@@ -4,3 +4,6 @@ openai
 httpx
 python-dotenv
 streamlit
+plotly
+fpdf2
+pandas
