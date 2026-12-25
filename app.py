@@ -5,6 +5,8 @@ from openai import APIError
 
 from agent.agent import Agent, providers_from_env
 from ui.configurator import render_configurator
+from engine.calculator import SPECS
+from ui.reference import render_reference
 
 MAX_QUESTIONS_PER_SESSION = 20
 
@@ -81,8 +83,10 @@ def render_chat():
         st.session_state.chat.append({"role": "assistant", "content": answer, "steps": steps})
 
 
-configurator_tab, chat_tab = st.tabs(["🧮 Configurator", "💬 Ask PitchPilot"])
+configurator_tab, chat_tab, reference_tab = st.tabs(["🧮 Configurator", "💬 Ask PitchPilot", "📋 Reference data"])
 with configurator_tab:
     render_configurator()
 with chat_tab:
     render_chat()
+with reference_tab:
+    render_reference(SPECS)

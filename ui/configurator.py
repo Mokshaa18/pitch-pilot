@@ -3,6 +3,8 @@ import pandas as pd
 import streamlit as st
 
 from engine.calculator import SPECS, allowed_pitches, fit_wall
+from engine.specs import panels_per_cabinet
+
 from ui.config_logic import (
     MODE_FIT, MODE_MANUAL, MODE_RESOLUTION, RESOLUTION_PRESETS,
     build_configuration, from_metres, spec_rows, to_metres,
@@ -41,7 +43,8 @@ def _inputs():
     with st.container(border=True):
         st.markdown("##### 3 · Display")
         cab = SPECS["cabinet"]
-        st.caption(f"Cabinet {cab['width_mm']:g} × {cab['height_mm']:g} mm")
+        across, down = panels_per_cabinet(SPECS)
+        st.caption(f"Cabinet {cab['width_mm']:g} × {cab['height_mm']:g} mm ({across} × {down} panels)")
         pitches = [entry["pitch_mm"] for entry in SPECS["pitches"]]
         allowed = allowed_pitches(distance)
         default = pitches.index(max(allowed)) if allowed else len(pitches) - 1

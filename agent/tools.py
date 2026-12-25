@@ -21,19 +21,17 @@ TOOLS: list[dict[str, Any]] = [
                     "viewing_distance_m": {
                         "type": ["number", "null"],
                         "description": (
-                            "Find the largest LED cabinet grid that fits a space, and return its screen size, "
-                            "area, diagonal, how much space is left over (an amount only, not where it goes), "
-                            "and every pixel pitch allowed at the given viewing distance with its resolution. "
-                            "Use this for any question about the screen for a space, including its size, area "
-                            "or diagonal. All sizes are in metres."
-            ),
+                            "Closest viewing distance in metres. Use only if the user stated it. "
+                            "If they did not, omit this field or set it to null; never guess a value."
+                        ),
                     },
                 },
                 "required": ["width_m", "height_m"],
             },
         },
     },
-        {
+    
+    {
         "type": "function",
         "function": {
             "name": "options_for_resolution",
@@ -70,6 +68,7 @@ TOOLS: list[dict[str, Any]] = [
             },
         },
     },
+    
     {
         "type": "function",
         "function": {

@@ -1,9 +1,16 @@
 {
+    "source": "Cabinet reference table supplied by the display company (cabinet 600 x 337.5 mm, panel 150 x 168.75 mm).", 
+    
     "cabinet" : {
         "width_mm": 600,
         "height_mm": 337.5
     },
 
+    "panel" : {
+        "width_mm": 150,
+        "height_mm": 168.75
+    },
+    
     "pitches" : [
         {"pitch_mm": 1.875, "pixels_w": 320, "pixels_h": 180},
         {"pitch_mm": 1.5625, "pixels_w": 384, "pixels_h": 216},
