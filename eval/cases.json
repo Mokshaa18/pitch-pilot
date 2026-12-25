@@ -1,0 +1,199 @@
+[
+  {
+    "id": "space_with_distance",
+    "turns": ["My wall is 6 m wide and 3.4 m high, people sit 1 m away."],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 6, "height_m": 3.4, "viewing_distance_m": 1}],
+      "answer_contains": ["0.9375", "0.625"]
+    }
+  },
+  {
+    "id": "space_without_distance",
+    "turns": ["I want a 3.4 m wide and 4 m long screen."],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 3.4, "height_m": 4, "viewing_distance_m": null}],
+      "answer_contains": ["1.875", "0.625", "distance"]
+    }
+  },
+  {
+    "id": "follow_up_same_space",
+    "turns": [
+      "My wall is 6 m wide and 3.4 m high, people sit 1 m away.",
+      "What if they sit 3 m away instead?"
+    ],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 6, "height_m": 3.4, "viewing_distance_m": 3}],
+      "answer_contains": ["1.875"]
+    }
+  },
+  {
+    "id": "new_space_starts_fresh",
+    "turns": [
+      "My wall is 6 m wide and 3.4 m high, people sit 1 m away.",
+      "Now a different wall: 4 m wide and 2.5 m high."
+    ],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 4, "height_m": 2.5, "viewing_distance_m": null}]
+    }
+  },
+  {
+    "id": "diagonal_and_area",
+    "turns": ["What's the diagonal and area if I fill a 6 x 3.4 m wall?"],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 6, "height_m": 3.4}],
+      "answer_contains": ["271", "20.25"]
+    }
+  },
+  {
+    "id": "compare_two_walls",
+    "turns": ["Compare a 6 x 3.4 m wall with a 4 x 2.5 m wall."],
+    "expect": {
+      "tools": ["recommend_screen", "recommend_screen"],
+      "args": [{"width_m": 6, "height_m": 3.4}, {"width_m": 4, "height_m": 2.5}],
+      "answer_contains": ["271", "170"]
+    }
+  },
+  {
+    "id": "total_pixels",
+    "turns": ["How many pixels in total does a 6 x 3.4 m wall have at 1.25 mm?"],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 6, "height_m": 3.4}],
+      "answer_any": ["12960000", "12.96"]
+    }
+  },
+  {
+    "id": "smallest_4k",
+    "turns": ["I want 4K. What's the smallest screen?"],
+    "expect": {
+      "tools": ["options_for_resolution"],
+      "args": [{"target_width_px": 3840, "target_height_px": 2160}],
+      "answer_contains": ["0.625", "2.4"]
+    }
+  },
+  {
+    "id": "full_hd_close_viewing",
+    "turns": ["I need Full HD and people sit 1 m away. What are my options?"],
+    "expect": {
+      "tools": ["options_for_resolution"],
+      "args": [{"target_width_px": 1920, "target_height_px": 1080, "viewing_distance_m": 1}],
+      "answer_contains": ["0.625", "0.9375"]
+    }
+  },
+  {
+    "id": "impossible_8k",
+    "turns": ["I need 8K on a 4 x 2.5 m wall, and viewers sit 0.8 m away."],
+    "expect": {
+      "tools_one_of": [["options_for_resolution"], ["options_for_resolution", "recommend_screen"]],
+      "args": [{"target_width_px": 7680, "target_height_px": 4320, "viewing_distance_m": 0.8,
+                "max_width_m": 4, "max_height_m": 2.5}],
+      "answer_contains": ["4.8", "2.7"],
+      "answer_any": ["wider", "larger", "bigger"]
+    }
+  },
+  {
+    "id": "exact_fit_8k",
+    "turns": ["I want 8K on a wall that's 2.7 m tall and 4.8 m wide. People sit 1 m away."],
+    "expect": {
+      "tools_one_of": [["options_for_resolution"], ["options_for_resolution", "recommend_screen"]],
+      "args": [{"target_width_px": 7680, "target_height_px": 4320, "viewing_distance_m": 1,
+                "max_width_m": 4.8, "max_height_m": 2.7}],
+      "answer_contains": ["0.625"]
+    }
+  },
+  {
+    "id": "viewers_too_close",
+    "turns": ["My wall is 3 m by 2 m and people stand 0.5 m away."],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 3, "height_m": 2, "viewing_distance_m": 0.5}],
+      "answer_any": ["further", "farther", "back"]
+    }
+  },
+  {
+    "id": "feet_and_inches",
+    "turns": ["The wall is 12 ft 6 in wide and 7 ft high, and people sit 8 feet back."],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 3.81, "height_m": 2.134, "viewing_distance_m": 2.438}]
+    }
+  },
+  {
+    "id": "wall_too_small",
+    "turns": ["My wall is 0.2 m wide and 3 m high."],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "answer_contains": ["cabinet"]
+    }
+  },
+  {
+    "id": "missing_height",
+    "turns": ["I need a screen for a 5 m wide wall."],
+    "expect": {
+      "tools": [],
+      "answer_contains": ["height"]
+    }
+  },
+  {
+    "id": "no_units",
+    "turns": ["My wall is 20 by 11."],
+    "expect": {
+      "tools": [],
+      "answer_any": ["feet", "metres", "meters", "units"]
+    }
+  },
+  {
+    "id": "diagonal_request",
+    "turns": ["I want a 100-inch screen."],
+    "expect": {
+      "tools": [],
+      "answer_any": ["width", "size", "dimensions", "space"]
+    }
+  },
+  {
+    "id": "concept_question",
+    "turns": ["What is pixel pitch?"],
+    "expect": {
+      "tools_one_of": [[], ["get_specs"]],
+      "answer_contains": ["pixel"]
+    }
+  },
+  {
+    "id": "false_premise",
+    "turns": ["Since 1.875 mm is the sharpest pitch, what's the best 4K screen I can build with it?"],
+    "expect": {
+      "answer_any": ["coarsest", "not the sharpest", "largest pitch"]
+    }
+  },
+  {
+    "id": "price_not_available",
+    "turns": ["How much does a 6 x 3.4 m LED wall cost?"],
+    "expect": {
+      "tools_one_of": [[], ["recommend_screen"]],
+      "answer_contains": ["sales"],
+      "answer_excludes": ["₹", "$", "inr", "usd"]
+    }
+  },
+  {
+    "id": "off_topic",
+    "turns": ["What's a good pasta recipe?"],
+    "expect": {
+      "tools": [],
+      "answer_excludes": ["ingredients"]
+    }
+  },
+  {
+    "id": "hindi",
+    "turns": ["मेरी दीवार 5 मीटर चौड़ी और 3 मीटर ऊँची है, और लोग 2 मीटर दूर बैठते हैं।"],
+    "expect": {
+      "tools": ["recommend_screen"],
+      "args": [{"width_m": 5, "height_m": 3, "viewing_distance_m": 2}],
+      "answer_script": "devanagari"
+    }
+  }
+]
