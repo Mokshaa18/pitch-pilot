@@ -5,7 +5,7 @@ from typing import Any
 
 from dotenv import load_dotenv
 from openai import APIConnectionError, InternalServerError, OpenAI, RateLimitError
-
+from openai.types.chat import ChatCompletionMessage
 from agent.tools import TOOLS, run_tool
 
 SYSTEM_PROMPT = """You are PitchPilot. You help people configure one LED video wall product. Always reply in the language the user writes in. You talk naturally and briefly, and every number you give comes from the tools.
@@ -68,34 +68,41 @@ class Provider:
     client: Any
     model: str
 
+DEFAULT_ORDER = "groq, gemini"
+DEFAULT_TIMEOUT_SECONDS = 8
 
 def providers_from_env() -> list[Provider]:
     """Build the providers from .env, in priority order. Only those with a key are used."""
     load_dotenv()
+    timeout = float(os.getenv("PROVIDER_TIMEOUT_SECONDS", DEFAULT_TIMEOUT_SECONDS))
+    settings = {
+        "gemini": ("GEMINI_API_KEY", "https://generativelanguage.googleapis.com/v1beta/openai/",
+                   "GEMINI_MODEL", "gemini-flash-latest"),
+        "groq": ("GROQ_API_KEY", "https://api.groq.com/openai/v1",
+                 "GROQ_MODEL", "openai/gpt-oss-120b"),
+    }
+
+    order = [name.strip().lower() for name in os.getenv("PROVIDER_ORDER", DEFAULT_ORDER).split(",")]
+    unknown = [name for name in order if name not in settings]
+    if unknown:
+        raise RuntimeError(f"Unknown provider in PROVIDER_ORDER: {', '.join(unknown)}")
+    order += [name for name in settings if name not in order]
+
     providers = []
-    if os.getenv("GEMINI_API_KEY"):
-        providers.append(
+    for name in order:
+        key_env, base_url, model_env, default_model = settings[name]
+        if os.getenv(key_env):
+            providers.append(
             Provider(
-            name = "gemini",
-            client = OpenAI(
-                api_key = os.getenv("GEMINI_API_KEY"),
-                base_url = "https://generativelanguage.googleapis.com/v1beta/openai/",
-                max_retries = 0,
-                timeout = 30
-            ),
-            model = os.getenv("GEMINI_MODEL", "gemini-flash-latest"),
-        ))
-    if os.getenv("GROQ_API_KEY"):
-        providers.append(Provider(
-            name = "groq",
-            client = OpenAI(
-                api_key = os.getenv("GROQ_API_KEY"),
-                base_url = "https://api.groq.com/openai/v1",
-                max_retries = 0,
-                timeout = 30
-            ),
-            model = os.getenv("GROQ_MODEL", "openai/gpt-oss-120b"),
-        ))
+                name = name,
+                client = OpenAI(
+                    api_key = os.getenv(key_env),
+                    base_url = base_url,
+                    max_retries = 0,
+                    timeout = timeout
+                ),
+                model = os.getenv(model_env, default_model),
+            ))
     if not providers:
         raise RuntimeError("No API keys found. Set GEMINI_API_KEY and/or GROQ_API_KEY in .env")
     return providers
@@ -109,18 +116,19 @@ def standard_only(messages : list[dict[str, Any]]) -> list[dict[str, Any]]:
         for key, value in message.items():
             if key in STANDARD_FIELDS:
                 copy[key] = value
-        if copy.get("tool_calls"):
-            copy["tool_calls"] = [
-                {
-                    "id": call["id"],
-                    "type": "function",
-                    "function": {
+            
+            if copy.get("tool_calls"):
+                copy["tool_calls"] = [
+                    {
+                        "id": call["id"],
+                        "type": "function",
+                        "function": {
                         "name": call["function"]["name"],
                         "arguments": call["function"]["arguments"],
-                    },
-                }
-                for call in copy["tool_calls"]
-            ]
+                        },
+                    }
+                    for call in copy["tool_calls"]
+                ]
         cleaned.append(copy)
     return cleaned
 
@@ -160,7 +168,6 @@ class Agent:
         for _ in range(MAX_TOOL_ROUNDS):
             message, provider_name = self._complete(prefer = provider_name)
             self.messages.append(message.model_dump(exclude_none = True))
-
             tool_calls = message.tool_calls or []
             if not tool_calls:
                 self._log(f"[answered by {provider_name}]")
@@ -181,9 +188,22 @@ class Agent:
         return fallback
 
 
-    def _complete(self, prefer: str | None = None) -> tuple[Any, str]:
+    def _complete(self, prefer: str | None = None) -> tuple[ChatCompletionMessage, str]:
         """Ask the first available provider for the next message. Returns (message, provider_name)."""
-        ordered = sorted(self.providers, key=lambda provider: provider.name != prefer)
+        ordered = []
+
+        # for provider in self.providers:
+        #     if provider.name == prefer:
+        #         ordered.append(provider)
+
+        # for provider in self.providers:
+        #     if provider.name != prefer:
+        #         ordered.append(provider)
+                
+        preferred = [p for p in self.providers if p.name == prefer]
+        others = [p for p in self.providers if p.name != prefer]
+
+        ordered = preferred + others
         last_error = None
         for provider in ordered:
             if time.time() < self._cooldown_until.get(provider.name, 0):
