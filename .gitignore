@@ -4,3 +4,4 @@ __pycache__/
 .env
 prac.py
 eval/results/
+data/
