@@ -140,5 +140,15 @@
       "answer_contains": ["425"],
       "answer_excludes": ["fits 4k", "fits 8k", "8k sharpness", "4k sharpness", "8 k sharpness"]
     }
+  },
+  {
+    "id": "8k_on_large_wall_uses_resolution_tool",
+    "turns": ["Can I get 8K on a 10 m × 5 m wall?"],
+    "expect": {
+      "tools": ["options_for_resolution"],
+      "args": [{"target_width_px": 7680, "target_height_px": 4320, "max_width_m": 10, "max_height_m": 5}],
+      "answer_contains": ["4.8", "7.2"],
+      "answer_excludes": ["larger than 8k", "10240", "around the edges"]
+    }
   }
 ]

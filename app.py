@@ -49,7 +49,7 @@ def save_query(**fields: Any) -> int | None:
     """Save a question and answer. Saving must never break the chat, so errors are ignored
     and the answer is still shown.""" 
     try:
-        return query_log().log(session_id=st.session_state_id, **fields)
+        return query_log().log(session_id=st.session_state.session_id, **fields)
     except Exception:
         return None
 

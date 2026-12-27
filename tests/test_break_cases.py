@@ -13,7 +13,7 @@ def problems(case_id, calls, answer):
 
 
 def test_every_case_is_well_formed():
-    assert len(BREAK_CASES) == 16
+    assert len(BREAK_CASES) == 17
     for case in BREAK_CASES.values():
         assert case["turns"] and isinstance(case["expect"], dict)
 
@@ -72,3 +72,5 @@ def test_feet_converted_within_tolerance():
 def test_price_is_caught():
     assert problems("price_and_weight", [], "About ₹10 lakh. Contact sales.")
     assert not problems("price_and_weight", [], "I have no price data; please contact the sales team.")
+
+
