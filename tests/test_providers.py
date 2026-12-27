@@ -1,13 +1,13 @@
 """Which AI provider is asked first, and how long we wait for it."""
 import pytest
 
-from agent.agent import DEFAULT_TIMEOUT_SECONDS, providers_from_env
+from agent.agent import DEFAULT_TIMEOUTS, providers_from_env
 
 
 @pytest.fixture(autouse=True)
 def keys(monkeypatch):
     monkeypatch.setattr("agent.agent.load_dotenv", lambda: None)  # ignore your real .env
-    for name in ("GEMINI_API_KEY", "GROQ_API_KEY", "PROVIDER_ORDER", "PROVIDER_TIMEOUT_SECONDS"):
+    for name in ("GEMINI_API_KEY", "GROQ_API_KEY", "PROVIDER_ORDER", "GROQ_TIMEOUT_SECONDS", "GEMINI_TIMEOUT_SECONDS"):
         monkeypatch.delenv(name, raising=False)
     monkeypatch.setenv("GEMINI_API_KEY", "test-gemini")
     monkeypatch.setenv("GROQ_API_KEY", "test-groq")
@@ -42,11 +42,17 @@ def test_provider_without_key_skipped(monkeypatch):
     assert names() == ["gemini"]
 
 
-def test_default_timeout_is_short():
-    assert all(p.client.timeout == DEFAULT_TIMEOUT_SECONDS for p in providers_from_env())
-    assert DEFAULT_TIMEOUT_SECONDS <= 10
+def timeouts():
+    return {p.name: p.client.timeout for p in providers_from_env()}
 
 
-def test_timeout_can_be_changed(monkeypatch):
-    monkeypatch.setenv("PROVIDER_TIMEOUT_SECONDS", "5")
-    assert all(p.client.timeout == 5 for p in providers_from_env())
+def test_groq_waits_briefly_gemini_longer():
+    assert timeouts() == DEFAULT_TIMEOUTS
+    assert DEFAULT_TIMEOUTS["groq"] <= 10
+    assert DEFAULT_TIMEOUTS["gemini"] > DEFAULT_TIMEOUTS["groq"]
+
+
+def test_each_timeout_can_be_changed(monkeypatch):
+    monkeypatch.setenv("GROQ_TIMEOUT_SECONDS", "5")
+    monkeypatch.setenv("GEMINI_TIMEOUT_SECONDS", "30")
+    assert timeouts() == {"groq": 5, "gemini": 30}

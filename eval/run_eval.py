@@ -20,7 +20,10 @@ TURN_PAUSE_SECONDS = 60
 NUMBER = re.compile(r"\d+(?:\.\d+)?")
 DIGIT_GROUP = re.compile(r"(?<=\d)[,\u00a0\u2009\u202f ](?=\d{3}(?!\d))")
 DEVANAGARI = re.compile(r"[\u0900-\u097F]")
-
+CJK = re.compile(r"[\u3040-\u30ff\u3400-\u9fff\uac00-\ud7af]")  # Chinese, Japanese, Korean
+# Phrases no answer may ever contain, checked in every case
+ALWAYS_FORBIDDEN = ["at the top", "at the bottom", "on the sides", "on each side", "top and bottom",
+                    "any viewing distance", "at any distance", "sharpness at any", "4k sharpness", "8k sharpness"]
 
 def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
     with open(path, encoding="utf-8") as file:
@@ -28,7 +31,7 @@ def load_cases(path: Path = CASES_PATH) -> list[dict[str, Any]]:
 
 
 def normalise(text: str) -> str:
-    """Lowercase, and join digit groups: '12,960,000' -> '12960000', '3 840' -> '3840'."""
+    text = text.replace("\u2019", "'").replace("\u2018", "'")
     return DIGIT_GROUP.sub("", text).lower()
 
 
@@ -56,7 +59,7 @@ def args_match(expected: dict[str, Any], actual: dict[str, Any]) -> bool:
     return True
 
 
-def check(expect: dict[str, Any], calls: list[dict[str, Any]], answer: str) -> list[str]:
+def check(expect: dict[str, Any], calls: list[dict[str, Any]], answer: str, question: str = "") -> list[str]:
     """Compare one turn against its expectations. Returns a list of problems (empty = pass)."""
     problems = []
 
@@ -86,7 +89,11 @@ def check(expect: dict[str, Any], calls: list[dict[str, Any]], answer: str) -> l
             problems.append(f"answer contains {item!r}")
     if expect.get("answer_script") == "devanagari" and not DEVANAGARI.search(answer):
         problems.append("answer is not in Hindi (no Devanagari script)")
-
+    if CJK.search(answer) and not CJK.search(question):
+        problems.append("answer switched to another language (Chinese/Japanese/Korean)")
+    for phrase in ALWAYS_FORBIDDEN:
+        if phrase in text:
+            problems.append(f"answer contains forbidden phrase {phrase!r}")
     return problems
 
 
@@ -137,8 +144,8 @@ def run_case(case: dict[str, Any], provider: Provider) -> dict[str, Any]:
             return {"id": case["id"], "passed": False, "problems": [f"error: {error}"],
                     "warnings": [], "calls": calls, "answer": answer, "seconds": None}
 
-    problems = check(case["expect"], calls, answer)
-    sources = case["turns"] + [m["content"] for m in agent.messages if m.get("role") == "tool"]
+    problems = check(case["expect"], calls, answer, question=  case["turns"][-1])
+    sources = (case["turns"] + [m["content"] for m in agent.messages if m.get("role") == "tool"] + [json.dumps(call["args"]) for call in calls])
     return {"id": case["id"], "passed": not problems, "problems": problems,
             "warnings": ungrounded_numbers(answer, sources),
             "calls": calls, "answer": answer, "seconds": round(seconds, 2)}
@@ -170,16 +177,21 @@ def run_provider(provider: Provider, cases: list[dict[str, Any]], pause: float) 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Run the PitchPilot evaluation set.")
     parser.add_argument("--provider", default="all", help="a provider name from .env (gemini, groq), or all")
+    # parser.add_argument("--only", help="run only the case with this id")
+    parser.add_argument("--cases", type=Path, default=CASES_PATH,
+                        help="which test set to run (default eval/cases.json; e.g. eval/break_cases.json)")
     parser.add_argument("--only", help="run only the case with this id")
     parser.add_argument("--pause", type=float, default=20, help="seconds to wait between cases (rate limits)")
     parser.add_argument("--min-score", type=float, default=0, help="fail if any provider scores below this %%")
     options = parser.parse_args()
 
-    cases = load_cases()
+    # cases = load_cases()
+    cases = load_cases(options.cases)
     if options.only:
-        cases = [case for case in cases if case["id"] == options.only]
-        if not cases:
-            sys.exit(f"No case with id {options.only!r}")
+        wanted = [name.strip() for name in options.only.split(",")]
+        cases = [case for case in cases if case["id"] in wanted]
+        if len(cases) != len(wanted):
+            sys.exit(f"Unknown case id in {options.only!r}")
 
     providers = [p for p in providers_from_env() if options.provider in ("all", p.name)]
     if not providers:

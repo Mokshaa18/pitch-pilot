@@ -3,7 +3,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
-from openai import RateLimitError
+from openai import BadRequestError, RateLimitError
 
 from agent.agent import Agent, Provider, standard_only, recent_turns
 
@@ -51,6 +51,48 @@ def rate_limit_error():
     response = httpx.Response(429, request=httpx.Request("POST", "https://example.com"))
     return RateLimitError("quota used up", response=response, body=None)
 
+
+
+
+def test_broken_tool_call_is_retried():
+    client = FakeClient([bad_request_error(), FakeMessage(content="Second try worked.")])
+    agent = Agent([Provider("groq", client, "m")])
+
+    assert agent.ask("3 m high and 6 m long") == "Second try worked."
+    assert len(client.requests) == 2
+
+
+def test_repeated_bad_request_moves_to_next_provider():
+    groq = FakeClient([bad_request_error(), bad_request_error()])
+    gemini = FakeClient([FakeMessage(content="Answer from Gemini.")])
+    agent = Agent([Provider("groq", groq, "m"), Provider("gemini", gemini, "m")])
+
+    assert agent.ask("3 m high and 6 m long") == "Answer from Gemini."
+    assert agent.last_provider == "gemini"
+
+
+def test_bad_request_does_not_put_provider_on_cooldown():
+    groq = FakeClient([bad_request_error(), bad_request_error(), FakeMessage(content="Groq again.")])
+    gemini = FakeClient([FakeMessage(content="Gemini.")])
+    agent = Agent([Provider("groq", groq, "m"), Provider("gemini", gemini, "m")])
+
+    agent.ask("first")
+    assert agent.ask("second") == "Groq again."
+
+
+def test_bad_request_everywhere_raises_cleanly():
+    agent = Agent([Provider("groq", FakeClient([bad_request_error(), bad_request_error()]), "m")])
+
+    with pytest.raises(RuntimeError, match="unavailable"):
+        agent.ask("Hello")
+    assert agent.messages == []
+
+    
+
+def bad_request_error():
+    """What Groq returns when the model writes a broken tool call ("tool_use_failed")."""
+    response = httpx.Response(400, request=httpx.Request("POST", "https://example.com"))
+    return BadRequestError("tool_use_failed", response=response, body=None)
 
 def test_direct_answer_without_tools():
     client = FakeClient([FakeMessage(content="Pixel pitch is the spacing between pixels.")])

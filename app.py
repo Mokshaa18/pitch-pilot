@@ -14,8 +14,11 @@ from ui.reference import render_reference
 
 MAX_QUESTIONS_PER_SESSION = 20
 
-st.set_page_config(page_title="PitchPilot", page_icon="📺", layout="wide")
+st.set_page_config(page_title="PitchPilot", page_icon=":material/tv:", layout="wide")
+
 st.title("PitchPilot")
+if "session_id" not in st.session_state:
+    st.session_state.session_id = uuid.uuid4().hex
 st.caption("Configure an LED video wall with the form, or describe your space in the chat.")
 
 
@@ -27,6 +30,16 @@ def tool_steps(new_messages: list[dict[str, Any]]) -> list[str]:
             steps.append(f"`{call['function']['name']}({call['function']['arguments']})`")
     return steps
 
+
+def friendly_error(error: Exception) -> str:
+    """What the user sees when the AI can't answer. The technical error is saved for review."""
+    text = str(error).lower()
+    if any(word in text for word in ("timed out", "unavailable", "rate limit", "429")):
+        return ("The AI assistant is busy right now. Please try again in a minute, "
+                "or use the Configurator tab, which works without the AI.")
+    return "Sorry, I couldn't work that out. Please try rephrasing your question."
+
+
 @st.cache_resource
 def query_log() -> QueryLog:
     """One shared log for the whole app (opened once, not on every click)."""
@@ -37,8 +50,7 @@ def save_query(**fields: Any) -> int | None:
     and the answer is still shown.""" 
     try:
         return query_log().log(session_id=st.session_state_id, **fields)
-    except Exception as error:
-        st.warning(f"Could not save this question: {error}")
+    except Exception:
         return None
 
 def save_rating(query_id: int) -> None:
@@ -104,6 +116,7 @@ def render_chat():
         st.session_state.chat.append({"role": "user", "content": prompt})
         steps: list[str] = []
         query_id = None
+        error_details = None
         started = time.perf_counter()
         with conversation:  # the new question and answer appear above the bar too
             with st.chat_message("user"):
@@ -121,8 +134,9 @@ def render_chat():
                             st.session_state.questions += 1
                             status = "answered"
                         except (APIError, RuntimeError) as error:
-                            answer = f"Sorry, something went wrong: {error}"
+                            answer = friendly_error(error)
                             new_messages, status = [], "error"
+                            error_details = {"error": f"{type(error).__name__}: {error}"}
                         query_id = save_query(
                             question=prompt,
                             answer=answer,
@@ -130,6 +144,7 @@ def render_chat():
                             provider=agent.last_provider,
                             latency_ms=round((time.perf_counter() - started) * 1000),
                             status=status,
+                            details=error_details,
                         )
 
         st.session_state.chat.append({"role": "assistant", "content": answer, "steps": steps,
@@ -137,7 +152,8 @@ def render_chat():
                                       "seconds": time.perf_counter() - started})
         st.rerun()
 
-configurator_tab, chat_tab, reference_tab = st.tabs(["🧮 Configurator", "💬 Ask PitchPilot", "📋 Reference data"])
+configurator_tab, chat_tab, reference_tab = st.tabs(
+[":material/tune: Configurator", ":material/chat: Ask PitchPilot", ":material/table_chart: Reference data"])
 with configurator_tab:
     render_configurator()
 with chat_tab:
